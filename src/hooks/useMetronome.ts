@@ -236,7 +236,10 @@ export function useMetronome(): MetronomeState & MetronomeControls {
   }, []);
 
   const setTargetBpm = useCallback((value: number) => {
-    setTargetBpmState(clampBpm(value));
+    const clamped = clampBpm(value);
+    // 直後に start() を呼んでも新しい値で開始できるよう ref も即時更新する
+    targetBpmRef.current = clamped;
+    setTargetBpmState(clamped);
   }, []);
 
   const setTempoStep = useCallback((value: number) => {

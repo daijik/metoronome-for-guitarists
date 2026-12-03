@@ -242,6 +242,12 @@
   text-transform: uppercase;
 }
 
+.bpm-error {
+  margin: -0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #fc8181;
+}
+
 /* Slider */
 .bpm-slider {
   width: 100%;

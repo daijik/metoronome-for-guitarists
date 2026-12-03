@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   type TimeSignature,
   getTempoUpPlan,
@@ -29,6 +30,37 @@ function formatShortTime(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** 30〜240 の整数なら数値を、そうでなければ null を返す */
+function parseBpm(input: string): number | null {
+  const trimmed = input.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const v = Number(trimmed);
+  return v >= 30 && v <= 240 ? v : null;
+}
+
+/** BPM の入力値を検証し、問題があればエラーメッセージを返す */
+function validateBpm(input: string): string | null {
+  if (!/^\d+$/.test(input.trim())) return "BPM を数値で入力してください";
+  if (parseBpm(input) === null) return "BPM は 30〜240 の範囲で入力してください";
+  return null;
+}
+
+/** 目標 BPM の入力値を検証し、問題があればエラーメッセージを返す */
+function validateTarget(input: string, baseBpm: number): string | null {
+  const trimmed = input.trim();
+  if (trimmed === "" || !/^\d+$/.test(trimmed)) {
+    return "目標 BPM を数値で入力してください";
+  }
+  const v = Number(trimmed);
+  if (v < 30 || v > 240) {
+    return "目標 BPM は 30〜240 の範囲で入力してください";
+  }
+  if (v <= baseBpm) {
+    return `目標 BPM をベース BPM（${baseBpm}）より大きくしてください`;
+  }
+  return null;
+}
+
 export function Metronome() {
   const {
     isPlaying,
@@ -41,7 +73,8 @@ export function Metronome() {
     targetBpm,
     tempoStep,
     currentBpm,
-    toggle,
+    start,
+    stop,
     setBpm,
     setTimeSignature,
     setDuration,
@@ -50,6 +83,13 @@ export function Metronome() {
     setTempoStep,
   } = useMetronome();
 
+  // 目標 BPM は入力中の文字列をそのまま保持し、Start 時にまとめて検証する
+  const [targetInput, setTargetInput] = useState(String(targetBpm));
+  const [targetError, setTargetError] = useState<string | null>(null);
+  // BPM 入力欄の編集中の文字列。null のときは実際の BPM を表示する
+  const [bpmDraft, setBpmDraft] = useState<string | null>(null);
+  const [bpmError, setBpmError] = useState<string | null>(null);
+
   const totalBeats = BEATS_PER_MEASURE[timeSignature];
   const progress = duration > 0 ? timeLeft / duration : 1;
 
@@ -57,24 +97,71 @@ export function Metronome() {
   const rampRunning = isPlaying && tempoUpEnabled;
   const bpmLocked = rampRunning;
   const displayBpm = rampRunning ? currentBpm : bpm;
-  const plan = getTempoUpPlan(duration, bpm, targetBpm, tempoStep);
+  // 再生中は確定済みの targetBpm、停止中は入力中の値でプレビューする
+  const draftTarget = Number(targetInput);
+  const draftValid = validateTarget(targetInput, bpm) === null;
+  const planTarget = rampRunning ? targetBpm : draftTarget;
+  const plan = getTempoUpPlan(duration, bpm, planTarget, tempoStep);
   const elapsed = duration - timeLeft;
   const stage = getTempoUpStage(elapsed, plan);
   const nextStepIn = (stage + 1) * plan.segmentSeconds - elapsed;
-  const tempoUpInvalid = tempoUpEnabled && plan.steps === 0;
 
   function handleTargetBpm(e: React.ChangeEvent<HTMLInputElement>) {
-    const v = parseInt(e.target.value, 10);
-    if (!isNaN(v)) setTargetBpm(v);
+    setTargetInput(e.target.value);
+    setTargetError(null);
+  }
+
+  function handlePlayButton() {
+    if (isPlaying) {
+      stop();
+      return;
+    }
+    if (bpmDraft !== null) {
+      const error = validateBpm(bpmDraft);
+      if (error) {
+        setBpmError(error);
+        return;
+      }
+      setBpmDraft(null);
+    }
+    setBpmError(null);
+    if (tempoUpEnabled) {
+      const error = validateTarget(targetInput, bpm);
+      if (error) {
+        setTargetError(error);
+        return;
+      }
+      setTargetBpm(Number(targetInput));
+    }
+    setTargetError(null);
+    start();
+  }
+
+  /** スライダー・±ボタンで BPM を変えたときは、編集中の入力を破棄する */
+  function changeBpm(value: number) {
+    setBpmDraft(null);
+    setBpmError(null);
+    setBpm(value);
   }
 
   function handleBpmInput(e: React.ChangeEvent<HTMLInputElement>) {
-    setBpm(Number(e.target.value));
+    changeBpm(Number(e.target.value));
   }
 
   function handleBpmNumber(e: React.ChangeEvent<HTMLInputElement>) {
-    const v = parseInt(e.target.value, 10);
-    if (!isNaN(v)) setBpm(v);
+    const text = e.target.value;
+    setBpmDraft(text);
+    setBpmError(null);
+    // 正しい値になった時点でテンポに反映する（丸めはしない）
+    const v = parseBpm(text);
+    if (v !== null) setBpm(v);
+  }
+
+  function handleBpmBlur() {
+    // 入力が正しければ表示を実際の BPM に戻す。
+    // 再生中は Start での検証がないため、正しくない入力は破棄して実際の BPM に戻す
+    if (bpmDraft === null) return;
+    if (parseBpm(bpmDraft) !== null || isPlaying) setBpmDraft(null);
   }
 
   function handleDurationMinutes(e: React.ChangeEvent<HTMLInputElement>) {
@@ -144,7 +231,7 @@ export function Metronome() {
       <div className="bpm-display">
         <button
           className="bpm-btn"
-          onClick={() => setBpm(bpm - 1)}
+          onClick={() => changeBpm(bpm - 1)}
           disabled={bpmLocked}
           aria-label="BPM を下げる"
         >
@@ -154,10 +241,12 @@ export function Metronome() {
           <input
             type="number"
             className="bpm-number-input"
-            value={displayBpm}
+            value={bpmLocked || bpmDraft === null ? displayBpm : bpmDraft}
             min={30}
             max={240}
             onChange={handleBpmNumber}
+            onBlur={handleBpmBlur}
+            aria-invalid={bpmError !== null}
             disabled={bpmLocked}
             aria-label="BPM"
           />
@@ -165,7 +254,7 @@ export function Metronome() {
         </div>
         <button
           className="bpm-btn"
-          onClick={() => setBpm(bpm + 1)}
+          onClick={() => changeBpm(bpm + 1)}
           disabled={bpmLocked}
           aria-label="BPM を上げる"
         >
@@ -188,6 +277,11 @@ export function Metronome() {
         <span>30</span>
         <span>240</span>
       </div>
+      {bpmError && (
+        <p className="bpm-error" role="alert">
+          {bpmError}
+        </p>
+      )}
 
       {/* Tempo up */}
       <div className={`tempo-up ${tempoUpEnabled ? "tempo-up--on" : ""}`}>
@@ -210,12 +304,13 @@ export function Metronome() {
               <input
                 type="number"
                 className="timer-number-input tempo-up-target-input"
-                value={targetBpm}
+                value={rampRunning ? targetBpm : targetInput}
                 min={30}
                 max={240}
                 onChange={handleTargetBpm}
                 disabled={isPlaying}
                 aria-label="目標 BPM"
+                aria-invalid={targetError !== null}
               />
             </div>
             <div className="tempo-up-row">
@@ -234,18 +329,22 @@ export function Metronome() {
               </div>
             </div>
 
-            {tempoUpInvalid ? (
-              <p className="tempo-up-info tempo-up-info--warn">
-                目標 BPM をベース BPM（{bpm}）より大きくしてください
+            {targetError ? (
+              <p className="tempo-up-info tempo-up-info--warn" role="alert">
+                {targetError}
               </p>
             ) : rampRunning ? (
               <p className="tempo-up-info">
                 {bpm} → {targetBpm} BPM ・ 段階 {stage}/{plan.steps}
                 {stage < plan.steps && <> ・ 次のアップまで {formatShortTime(nextStepIn)}</>}
               </p>
+            ) : !draftValid ? (
+              <p className="tempo-up-info">
+                目標 BPM をベース BPM（{bpm}）より大きく、240 以下で入力してください
+              </p>
             ) : (
               <p className="tempo-up-info">
-                {bpm} → {targetBpm} BPM を {plan.steps} 回に分けて +{tempoStep} ずつ
+                {bpm} → {draftTarget} BPM を {plan.steps} 回に分けて +{tempoStep} ずつ
                 （{formatShortTime(plan.segmentSeconds)} ごと）
               </p>
             )}
@@ -256,7 +355,7 @@ export function Metronome() {
       {/* Start/Stop */}
       <button
         className={`play-btn ${isPlaying ? "play-btn--stop" : "play-btn--start"}`}
-        onClick={toggle}
+        onClick={handlePlayButton}
       >
         {isPlaying ? "Stop" : "Start"}
       </button>
