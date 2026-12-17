@@ -5,6 +5,7 @@ import {
   getTempoUpStage,
   useMetronome,
 } from "../hooks/useMetronome";
+import { useRepeatPress } from "../hooks/useRepeatPress";
 import "./Metronome.css";
 
 const TIME_SIGNATURES: TimeSignature[] = ["2/4", "3/4", "4/4", "6/8"];
@@ -105,6 +106,19 @@ export function Metronome() {
   const elapsed = duration - timeLeft;
   const stage = getTempoUpStage(elapsed, plan);
   const nextStepIn = (stage + 1) * plan.segmentSeconds - elapsed;
+
+  /** 目標 BPM を delta だけ増減する。入力が数値でなければベース BPM を起点にする */
+  function stepTarget(delta: number) {
+    setTargetError(null);
+    setTargetInput((prev) => {
+      const trimmed = prev.trim();
+      const current = /^\d+$/.test(trimmed) ? Number(trimmed) : bpm;
+      return String(Math.min(240, Math.max(30, current + delta)));
+    });
+  }
+
+  const targetDownPress = useRepeatPress(() => stepTarget(-1));
+  const targetUpPress = useRepeatPress(() => stepTarget(1));
 
   function handleTargetBpm(e: React.ChangeEvent<HTMLInputElement>) {
     setTargetInput(e.target.value);
@@ -301,17 +315,38 @@ export function Metronome() {
           <div className="tempo-up-body">
             <div className="tempo-up-row">
               <span className="tempo-up-field-label">目標 BPM</span>
-              <input
-                type="number"
-                className="timer-number-input tempo-up-target-input"
-                value={rampRunning ? targetBpm : targetInput}
-                min={30}
-                max={240}
-                onChange={handleTargetBpm}
-                disabled={isPlaying}
-                aria-label="目標 BPM"
-                aria-invalid={targetError !== null}
-              />
+              <div className="stepper">
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  {...targetDownPress}
+                  disabled={isPlaying}
+                  aria-label="目標 BPM を下げる"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  className="timer-number-input tempo-up-target-input"
+                  value={rampRunning ? targetBpm : targetInput}
+                  min={30}
+                  max={240}
+                  onChange={handleTargetBpm}
+                  disabled={isPlaying}
+                  aria-label="目標 BPM"
+                  aria-invalid={targetError !== null}
+                />
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  {...targetUpPress}
+                  disabled={isPlaying}
+                  aria-label="目標 BPM を上げる"
+                >
+                  ＋
+                </button>
+              </div>
             </div>
             <div className="tempo-up-row">
               <span className="tempo-up-field-label">上げ幅</span>

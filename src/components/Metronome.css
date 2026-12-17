@@ -477,3 +477,44 @@
 .tempo-up-info--warn {
   color: #fc8181;
 }
+
+/* Stepper（タップ / 長押しで増減） */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stepper-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+  border: 2px solid #4a5568;
+  background: #2d3748;
+  color: #e2e8f0;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s;
+  /* 連打・長押しでズームや文字選択が起きないようにする */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stepper-btn:hover:not(:disabled) {
+  border-color: #63b3ed;
+}
+
+.stepper-btn:active:not(:disabled) {
+  background: #4a5568;
+}
+
+.stepper-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
