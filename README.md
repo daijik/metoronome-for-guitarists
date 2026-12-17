@@ -2,6 +2,10 @@
 
 ギタリスト向けのウェブメトロノームアプリ。練習時間のカウントダウンタイマーを内蔵し、設定した時間が経過すると自動で停止します。マイクを使うギターチューナーも使えます。
 
+**公開ページ:** https://daijik.github.io/metoronome-for-guitarists/
+
+`main` ブランチに push すると、GitHub Actions がビルドして GitHub Pages に自動でデプロイします。
+
 ## 機能
 
 - BPM 設定（30〜240）
