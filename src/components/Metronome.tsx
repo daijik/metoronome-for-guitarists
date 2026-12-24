@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  BEATS_PER_MEASURE,
   type TimeSignature,
   getTempoUpPlan,
   getTempoUpStage,
@@ -8,13 +9,14 @@ import {
 import { useRepeatPress } from "../hooks/useRepeatPress";
 import "./Metronome.css";
 
-const TIME_SIGNATURES: TimeSignature[] = ["2/4", "3/4", "4/4", "6/8"];
+const TIME_SIGNATURES: TimeSignature[] = ["none", "2/4", "3/4", "4/4", "6/8"];
 
-const BEATS_PER_MEASURE: Record<TimeSignature, number> = {
-  "2/4": 2,
-  "3/4": 3,
-  "4/4": 4,
-  "6/8": 6,
+const TIME_SIGNATURE_LABELS: Record<TimeSignature, string> = {
+  none: "なし",
+  "2/4": "2/4",
+  "3/4": "3/4",
+  "4/4": "4/4",
+  "6/8": "6/8",
 };
 
 const PRESET_MINUTES = [1, 3, 5, 10, 15, 30];
@@ -92,6 +94,7 @@ export function Metronome() {
   const [bpmError, setBpmError] = useState<string | null>(null);
 
   const totalBeats = BEATS_PER_MEASURE[timeSignature];
+  const hasAccent = timeSignature !== "none";
   const progress = duration > 0 ? timeLeft / duration : 1;
 
   // テンポアップ
@@ -194,7 +197,7 @@ export function Metronome() {
             key={i}
             className={[
               "beat-dot",
-              i === 0 ? "beat-dot--accent" : "",
+              hasAccent && i === 0 ? "beat-dot--accent" : "",
               currentBeat === i ? "beat-dot--active" : "",
             ]
               .filter(Boolean)
@@ -405,7 +408,7 @@ export function Metronome() {
               className={`time-sig-btn ${timeSignature === ts ? "time-sig-btn--active" : ""}`}
               onClick={() => setTimeSignature(ts)}
             >
-              {ts}
+              {TIME_SIGNATURE_LABELS[ts]}
             </button>
           ))}
         </div>

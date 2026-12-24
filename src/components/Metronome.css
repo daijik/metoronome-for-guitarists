@@ -218,16 +218,26 @@
 }
 
 .bpm-number-input {
-  width: 5rem;
+  /* 3 桁が確実に収まる幅。iOS Safari の入力欄の既定スタイル（余白・外観）も打ち消す */
+  width: 4ch;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
   text-align: center;
   font-size: 2.5rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
   color: #e2e8f0;
+  -webkit-text-fill-color: #e2e8f0;
   background: transparent;
   border: none;
+  border-radius: 0;
   outline: none;
   /* Hide spin buttons */
+  -webkit-appearance: none;
   -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 .bpm-number-input::-webkit-inner-spin-button,
@@ -320,12 +330,16 @@
 }
 
 .time-sig-buttons {
-  display: flex;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 20rem;
 }
 
 .time-sig-btn {
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 0;
+  white-space: nowrap;
   border-radius: 0.5rem;
   border: 2px solid #4a5568;
   background: #2d3748;
@@ -358,8 +372,10 @@
   border-color: #4a5568;
 }
 
+/* iOS Safari は無効な入力欄の文字を薄いグレーにするため、text-fill-color で上書きする */
 .bpm-number-input:disabled {
   color: #f6ad55;
+  -webkit-text-fill-color: #f6ad55;
   opacity: 1;
 }
 
@@ -517,4 +533,16 @@
 .stepper-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* スマートフォン（iPhone など）の狭い画面では余白を詰める */
+@media (max-width: 480px) {
+  .metronome {
+    padding: 2rem 1.25rem;
+    gap: 1.75rem;
+  }
+
+  .bpm-display {
+    gap: 1rem;
+  }
 }

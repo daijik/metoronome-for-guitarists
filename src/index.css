@@ -4,6 +4,12 @@
   box-sizing: border-box;
 }
 
+html {
+  /* iPhone を横向きにしたときに文字が勝手に拡大されないようにする */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: #0f0f1a;

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type TimeSignature = "2/4" | "3/4" | "4/4" | "6/8";
+/** "none" は拍子なし（アクセントなしで同じクリック音を鳴らし続ける） */
+export type TimeSignature = "none" | "2/4" | "3/4" | "4/4" | "6/8";
 
-const BEATS_PER_MEASURE: Record<TimeSignature, number> = {
+export const BEATS_PER_MEASURE: Record<TimeSignature, number> = {
+  none: 1,
   "2/4": 2,
   "3/4": 3,
   "4/4": 4,
@@ -144,7 +146,8 @@ export function useMetronome(): MetronomeState & MetronomeControls {
     const totalBeats = BEATS_PER_MEASURE[timeSignatureRef.current];
     while (nextBeatTimeRef.current < ctx.currentTime + LOOKAHEAD) {
       const beat = beatIndexRef.current % totalBeats;
-      scheduleClick(ctx, nextBeatTimeRef.current, beat === 0);
+      const isAccent = timeSignatureRef.current !== "none" && beat === 0;
+      scheduleClick(ctx, nextBeatTimeRef.current, isAccent);
       const delay = (nextBeatTimeRef.current - ctx.currentTime) * 1000;
       const scheduledBeat = beat;
       setTimeout(() => setCurrentBeat(scheduledBeat), Math.max(0, delay));
