@@ -7,6 +7,10 @@ const DETECT_INTERVAL = 50;
 const HISTORY_SIZE = 5;
 // 音が途切れてから表示を消すまでの時間（ms）
 const HOLD_TIME = 500;
+// 表示する音程のならし具合。新しい値をこの割合だけ取り入れる（1 = ならさない）
+const SMOOTHING = 0.4;
+// これ以上（セント）離れた音が来たら、弦を替えたと見なしてならさずに追従する
+const JUMP_CENTS = 30;
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -108,6 +112,8 @@ export function useTuner(): TunerState & TunerControls {
     const buffer = new Float32Array(analyser.fftSize);
     const history: number[] = [];
     let lastDetectedAt = 0;
+    // 表示中の（ならした）周波数。音が途切れたらリセットする
+    let smoothed: number | null = null;
 
     intervalRef.current = setInterval(() => {
       analyser.getFloatTimeDomainData(buffer);
@@ -118,9 +124,17 @@ export function useTuner(): TunerState & TunerControls {
         history.push(detected);
         if (history.length > HISTORY_SIZE) history.shift();
         lastDetectedAt = now;
-        setFrequency(median(history));
+        const latest = median(history);
+        // セント（対数）で見て、直前の表示値から新しい値へ少しずつ寄せる
+        const diffCents = smoothed === null ? Infinity : 1200 * Math.log2(latest / smoothed);
+        smoothed =
+          smoothed === null || Math.abs(diffCents) > JUMP_CENTS
+            ? latest
+            : smoothed * 2 ** ((diffCents * SMOOTHING) / 1200);
+        setFrequency(smoothed);
       } else if (now - lastDetectedAt > HOLD_TIME) {
         history.length = 0;
+        smoothed = null;
         setFrequency(null);
       }
     }, DETECT_INTERVAL);

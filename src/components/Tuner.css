@@ -107,7 +107,8 @@
   margin-left: -2px;
   background: #f6ad55;
   box-shadow: 0 0 8px #f6ad55;
-  transition: left 0.1s linear;
+  /* 小刻みな揺れが目立たないよう、少しゆっくり減速しながら動かす */
+  transition: left 0.2s ease-out;
 }
 
 .tuner-meter-needle--in-tune {
