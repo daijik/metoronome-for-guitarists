@@ -16,13 +16,19 @@ export interface TuningString {
   number: number;
   label: string;
   midi: number;
+  /** 平均律からのずらし値（セント）。BFTS で使う。省略時は 0 */
+  centsOffset?: number;
 }
 
 export interface Tuning {
   id: string;
   label: string;
-  /** 開放弦。6弦 → 1弦の順。空ならどの半音にも合わせられるクロマチックモード */
+  /** 開放弦（BFTS の 12 フレットモードでは 12 フレットの音）。6弦 → 1弦の順。空ならクロマチックモード */
   strings: TuningString[];
+  /** OK と見なす範囲（セント）。省略時は 5 */
+  inTuneCents?: number;
+  /** メーターの表示範囲（±セント）。省略時は 50 */
+  meterRangeCents?: number;
 }
 
 function getNoteParts(midi: number, useFlats: boolean): { note: string; octave: number } {
@@ -44,11 +50,53 @@ function createStrings(offset: number, useFlats: boolean): TuningString[] {
 
 export const STANDARD_TUNING: Tuning = { id: "standard", label: "標準", strings: createStrings(0, false) };
 
+/**
+ * Buzz Feiten Tuning System（エレキギター）のずらし値（セント）。6弦 → 1弦の順。
+ * 出典: Anderson Guitarworks の Tuning Tips（https://www.andersonguitarworks.com/tuning-tips）
+ */
+const BFTS_OPEN_OFFSETS = [-2, -2, -2, -2, 1, 0];
+const BFTS_TWELFTH_OFFSETS = [0, 0, 1, 1, 0, 0];
+
+function createBftsStrings(fret: 0 | 12, offsets: number[]): TuningString[] {
+  return createStrings(fret, false).map((s, i) => ({ ...s, centsOffset: offsets[i] }));
+}
+
+/** BFTS は数セントの差を見るので、判定とメーターを細かくする */
+const BFTS_PRECISION = { inTuneCents: 1, meterRangeCents: 10 };
+
+/** BFTS: 開放弦のチューニング */
+export const BFTS_OPEN_TUNING: Tuning = {
+  id: "bfts",
+  label: "BFTS",
+  strings: createBftsStrings(0, BFTS_OPEN_OFFSETS),
+  ...BFTS_PRECISION,
+};
+
+/** BFTS: 12 フレットを押さえた音でのオクターブ調整 */
+export const BFTS_TWELFTH_TUNING: Tuning = {
+  id: "bfts-12th",
+  label: "BFTS 12フレット",
+  strings: createBftsStrings(12, BFTS_TWELFTH_OFFSETS),
+  ...BFTS_PRECISION,
+};
+
+export function isBftsTuning(tuning: Tuning): boolean {
+  return tuning.id === BFTS_OPEN_TUNING.id || tuning.id === BFTS_TWELFTH_TUNING.id;
+}
+
+/** チューニング選択ボタンに並べるもの。BFTS の 12 フレットは BFTS を選んだあとに切り替える */
 export const TUNINGS: Tuning[] = [
   STANDARD_TUNING,
   { id: "half-step-down", label: "半音下げ", strings: createStrings(-1, true) },
   { id: "chromatic", label: "クロマチック", strings: [] },
+  BFTS_OPEN_TUNING,
 ];
+
+/** セントのずらし値を "−2¢" "+1¢" "±0¢" の形で表す */
+export function formatCentsOffset(cents: number): string {
+  if (cents === 0) return "±0¢";
+  return `${cents > 0 ? "+" : "−"}${Math.abs(cents)}¢`;
+}
 
 export interface PitchInfo {
   frequency: number;
@@ -57,7 +105,7 @@ export interface PitchInfo {
   octave: number;
   /** 合わせる音の表記（例: "E♭2"） */
   targetLabel: string;
-  /** 合わせる音とのズレ（セント）。半音以上離れていると ±50 を超える */
+  /** 合わせる音（BFTS ではずらし値を含む目標）とのズレ（セント）。半音以上離れていると ±50 を超える */
   cents: number;
   /** 合わせる弦の Tuning.strings 上のインデックス。クロマチックモードでは null */
   stringIndex: number | null;
@@ -82,12 +130,13 @@ export function analyzePitch(frequency: number, tuning: Tuning): PitchInfo {
 
   const targetString = stringIndex === null ? null : tuning.strings[stringIndex];
   const targetMidi = targetString ? targetString.midi : nearestMidi;
+  const targetOffset = targetString?.centsOffset ?? 0;
 
   return {
     frequency,
     ...getNoteParts(nearestMidi, useFlats),
     targetLabel: targetString ? targetString.label : getNoteLabel(nearestMidi, useFlats),
-    cents: (exactMidi - targetMidi) * 100,
+    cents: (exactMidi - targetMidi) * 100 - targetOffset,
     stringIndex,
   };
 }
